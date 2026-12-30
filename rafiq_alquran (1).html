@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رفيق القرآن</title>
+<style>
+:root{font-family:system-ui,"Noto Naskh Arabic",Arial,sans-serif;color:#18332a;background:#f4f7f2}
+*{box-sizing:border-box}body{margin:0;padding:18px;max-width:850px;margin-inline:auto}
+header{text-align:center;padding:18px 8px}h1{margin:0;color:#176b4b;font-size:2rem}header p{margin:8px 0;color:#587166}
+.panel{background:white;border:1px solid #dce8df;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 4px 18px #173b2510}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,button{font:inherit;border-radius:11px;padding:10px 13px;border:1px solid #cbdacf;background:#fff;color:#18332a}
+button{background:#176b4b;color:white;border:0;cursor:pointer}button.secondary{background:#e7f1ea;color:#176b4b}button:disabled{opacity:.5;cursor:not-allowed}
+#verses{font-size:1.55rem;line-height:2.25;text-align:center;min-height:100px}
+.word{padding:2px 3px;border-radius:6px}.correct{color:#16834b;background:#e8f7ed}.wrong{color:#c62828;background:#ffebee}.current{outline:2px solid #e5b84b}
+.small{font-size:.92rem;color:#65796d}.status{font-weight:650;margin-top:10px;min-height:1.5em}
+footer{text-align:center;color:#6d7d73;font-size:.85rem;padding:10px}
+@media(max-width:520px){body{padding:10px}.controls>*{flex:1 1 42%}#verses{font-size:1.35rem}}
+</style>
+</head>
+<body>
+<header><h1>رفيق القرآن</h1><p>استمع للتلاوة أو اقرأ، وتابع مطابقة الكلمات</p></header>
+<section class="panel">
+ <div class="controls">
+  <label>السورة <select id="surah"></select></label>
+  <label>الآية <select id="ayah"></select></label>
+  <button id="load">عرض الآية</button>
+ </div>
+ 
+ <div class="controls">
+  <button id="play">▶ استمع للآية</button>
+  <button class="secondary" id="stop">■ إيقاف الصوت</button>
+ </div>
+ <audio id="audio" controls style="width:100%;margin-top:12px"></audio>
+</section>
+<section class="panel">
+ <div class="controls" style="justify-content:center;margin-bottom:12px">
+  <button id="readingMode" class="secondary" type="button">القراءة (إظهار الآيات)</button>
+  <button id="recitingMode" type="button">التسميع (إخفاء الآيات)</button>
+ </div>
+ <div id="verses">جارٍ تحميل القرآن...</div>
+ <div class="controls" style="justify-content:center;margin-top:14px">
+  <button id="listen">🎙 ابدأ القراءة</button>
+  <button class="secondary" id="end" disabled>إنهاء القراءة</button>
+  <button class="secondary" id="reset">إعادة المحاولة</button>
+ </div>
+ <div id="status" class="status" aria-live="polite">اضغط «ابدأ القراءة» ثم اقرأ الآية بصوت واضح.</div>
+ <p class="small">في وضع القراءة تظهر الكلمات بالأخضر عند المطابقة وبالأحمر عند الاختلاف. في وضع التسميع تبقى الآيات مخفية، ويظهر تنبيه عند اكتشاف اختلاف. المطابقة آلية وتقريبية وليست تصحيحاً للتجويد.</p>
+</section>
+<footer>يحتاج التطبيق إلى اتصال بالإنترنت. قد يتطلب السماح باستخدام الميكروفون، ويعمل التعرف الصوتي بشكل أفضل على متصفح يدعم Web Speech API مثل Chrome.</footer>
+<script>
+const surahNames=["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
+const counts=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+const $=id=>document.getElementById(id), s=$("surah"), a=$("ayah"), audio=$("audio");
+let currentWords=[], recognized=[], recognition=null, running=false, mode="reading";
+surahNames.forEach((n,i)=>{let o=document.createElement("option");o.value=i+1;o.textContent=`${i+1}. ${n}`;s.append(o)});
+function fillAyah(){a.innerHTML="";for(let i=1;i<=counts[+s.value-1];i++){let o=document.createElement("option");o.value=i;o.textContent=i;a.append(o)}}
+s.addEventListener("change",fillAyah);fillAyah();
+function clean(t){return t.normalize("NFD").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[إأآٱ]/g,"ا").replace(/ى/g,"ي").replace(/[^\u0621-\u064A]/g,"")}
+async function loadAyah(){
+ $("status").textContent="جارٍ تحميل الآية...";
+ try{
+  let r=await fetch(`https://api.alquran.cloud/v1/ayah/${s.value}:${a.value}`);
+  let j=await r.json();if(j.code!==200)throw Error("تعذر التحميل");
+  let text=j.data.text;currentWords=text.split(/\s+/).filter(Boolean);recognized=[];
+  render();$("status").textContent="تم تحميل الآية. يمكنك الاستماع أو بدء القراءة.";
+  audio.src=`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${j.data.number}.mp3`;
+ }catch(e){$("status").textContent="تعذر تحميل الآية. تحقق من الإنترنت وحاول مجدداً."}
+}
+function render(){
+ $("verses").innerHTML="";
+ if(mode==="reciting"){
+  $("verses").textContent="وضع التسميع مفعّل — الآيات مخفية";
+  return;
+ }
+ currentWords.forEach((w,i)=>{let span=document.createElement("span");span.className="word";span.id="w"+i;span.textContent=w+" ";$("verses").append(span)});
+}
+function setMode(next){
+ mode=next;
+ $("readingMode").className=next==="reading"?"":"secondary";
+ $("recitingMode").className=next==="reciting"?"":"secondary";
+ render();
+ if(next==="reciting") $("status").textContent="وضع التسميع: الآيات مخفية. ابدأ القراءة بصوتك.";
+ else $("status").textContent="وضع القراءة: الآيات ظاهرة.";
+}
+$("load").onclick=loadAyah;$("play").onclick=()=>audio.play();$("stop").onclick=()=>audio.pause();
+$("reset").onclick=()=>{recognized=[];render();$("status").textContent="تمت إعادة المحاولة."};
+function paint(){
+ if(mode==="reciting"){
+  $("verses").textContent="وضع التسميع مفعّل — الآيات مخفية";
+  if(recognized.some((spoken,i)=>i<currentWords.length && clean(spoken)!==clean(currentWords[i]))){
+   $("status").textContent="ظهر اختلاف في التسميع. راجع الكلمات بعد إنهاء المحاولة.";
+  }
+  return;
+ }
+ currentWords.forEach((w,i)=>{let el=$("w"+i);el.className="word";if(i<recognized.length)el.classList.add(clean(recognized[i])===clean(w)?"correct":"wrong")});
+}
+function start(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$("status").textContent="متصفحك لا يدعم التعرف الصوتي. جرّب Chrome.";return}
+ recognition=new SR();recognition.lang="ar-SA";recognition.continuous=true;recognition.interimResults=true;
+ recognized=[];running=true;$("listen").disabled=true;$("end").disabled=false;
+ recognition.onresult=e=>{
+  let finalText="";
+  for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)finalText+=e.results[i][0].transcript+" ";
+  if(finalText.trim()){
+   recognized.push(...finalText.trim().split(/\s+/));
+   recognized=recognized.slice(0,currentWords.length);paint();
+   $("status").textContent=`تم التعرف على ${recognized.length} من ${currentWords.length} كلمة.`;
+   if(recognized.length>=currentWords.length)stopRecognition();
+  }
+ };
+ recognition.onerror=e=>{$("status").textContent="تعذر استخدام الميكروفون أو التعرف على الصوت: "+e.error;stopRecognition()};
+ recognition.onend=()=>{if(running){try{recognition.start()}catch(_){}}};
+ try{recognition.start();$("status").textContent="أنا أستمع الآن... اقرأ الآية."}catch(e){$("status").textContent="لم يتم تشغيل الميكروفون. حاول مرة أخرى."}
+}
+function stopRecognition(){running=false;if(recognition){recognition.onend=null;recognition.stop()}$("listen").disabled=false;$("end").disabled=true}
+$("listen").onclick=start;$("end").onclick=()=>{stopRecognition();$("status").textContent="انتهى التسميع. يمكنك العودة إلى وضع القراءة لمراجعة الآية."};
+$("readingMode").onclick=()=>setMode("reading");
+$("recitingMode").onclick=()=>setMode("reciting");
+loadAyah();
+</script>
+</body></html>
